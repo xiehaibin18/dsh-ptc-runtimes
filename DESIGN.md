@@ -1,8 +1,8 @@
 # dsh-ptc-runtimes：可选 PTC 后端设计与开发计划
 
-状态：**M0 · 目录与设计**　|　基线：2026-12-25　|　首个目标：macOS arm64、BSH Web、Bun AOT
+状态：**v0.1.2 继续冻结 · P7 与 Stage D 联合验收完成，已在本机日常 Web 配置启用**　|　设计基线：2026-12-25　|　已测：macOS arm64、BSH Web、Bun AOT
 
-本仓库只包含工作区骨架。下文的后端、角色分配、休眠和资源策略均为提案，不是已经可用的配置。进入 M1 需要单独决定。
+[源码契约](docs/CONFORMANCE.md)、[本地安装与 Swarm 接口](docs/BUNDLE.md)、[真实模型与独立基准](docs/BENCHMARKS.md)分别记录。参见[冻结归档](#63-冻结基线与角色试验)和[角色选择结论](#64-联合验收与角色选择)。
 
 ## 1. 要解决的问题
 
@@ -21,27 +21,30 @@ Swarm 的一次任务可能只要读一份文件，也可能需要在几十份�
 | 无工具 | 只根据输入推理 | 摘要、分类 | 不需要 PTC |
 | Swarm 直调 `swarm-native` | 模型直接调用获准工具 | 一两次独立读取、简单查询 | 现有 Swarm 对照组，无 PTC 子进程 |
 | BSH 原生 PTC | `run_code` → Bun / JavaScriptCore | 需要可解析且获准的模块、原生 Bridge 或专用库 | 现有 PTC 对照组，按需启动工作进程 |
-| Psychoscript（PS） | `run_code` → Bun 子进程中的解释器 | 长寿命编排、反复使用大对象、等待型任务 | 候选，先验证会话语义和实际驻留成本 |
-| jillclimb（JC） | `run_code` → Rust 子进程中的 Realm | 批量读写编排、计算量需要限额的 Worker / Reviewer | 候选，先验证桥接成本和资源上限 |
+| Psychoscript（PS） | `run_code` → Bun 子进程中的解释器 | 长寿命编排、反复使用大对象、等待型任务 | 已测；热聚合较快，默认进程内存不低 |
+| jillclimb（JC） | `run_code` → Rust 子进程中的 Realm | 批量读写编排、计算量需要限额的 Worker / Reviewer | 已测；子进程较小，首次使用和 JSON 成本需注意 |
 
 例如，审阅单文件可以直接调用读取工具；批量读取并聚合 50 份结果才值得对照 JC。若要点击原生窗口，给获准角色配置原生 PTC 或独立的 `cua_run_code`，不要为了少数 CU 操作向所有工作者开放 `import()`。这些是实验分组，不是新的默认值。
 
 ## 2. 代码与部署边界
 
-一个 Git 仓库、一个 Bun 工作区、两个新增实现、一个将来的组合入口。宿主继续持有现有 PTC 契约、工具注册表和审批链。
+一个 Git 仓库、一个 Bun 工作区、两个新增实现、一个可选组合包。宿主继续持有现有 PTC 契约、工具注册表和审批链。
 
 | 路径 | 负责 | 不负责 |
 | --- | --- | --- |
 | `packages/psychoscript/` | `dsh-ptc-runtime-psychoscript`；会话、值桥接、冷数据管理 | Rust 版 PS 或完整 Node 兼容 |
-| `packages/jillclimb/` | `dsh-ptc-runtime-jillclimb`；`src/` 负责宿主适配，`rust/` 预留原生 Worker | 决定 Agent 权限或外部命令配额 |
-| `packages/bundle/` | `dsh-ptc-runtimes`；将来提供可选预设和装配入口 | 全局替换已有后端或把两个引擎强制加载到宿主 |
+| `packages/jillclimb/` | `dsh-ptc-runtime-jillclimb`；`src/` 负责宿主适配，`rust/` 实现原生 Worker | 决定 Agent 权限或外部命令配额 |
+| `packages/shared/src/` | 服务适配、参数与值校验、子进程协议、所有者和释放管理 | 引擎执行逻辑、宿主审批决策 |
+| `packages/bundle/` | `dsh-ptc-runtimes`；提供可选预设和装配入口 | 全局替换已有后端或把两个引擎强制加载到宿主 |
 | `tests/conformance/` | 相同的假工具、输入、观测结果和差异清单 | 覆盖整个 ECMAScript 规范 |
 | `benchmarks/` | 可复现的工作负载和测量说明 | 签入真实会话、快照和本机测量产物 |
 | `docs/` | 后续验证记录和改变决策的依据 | 重复维护本设计的副本 |
 
-目前每个包都是私有占位包，组合补丁为空，未声明 `dsh.bundle`，也没有入口文件。后续先复用已有 `PtcRuntime` 契约；出现两个实现都需要的稳定逻辑再抽取公共库。只有当跨 Agent 调度、池化或统一诊断不能由预设和 Swarm 承担时，才引入独立 Manager。
+两个私有提供者包均导出 `src/index.ts`，复用 BSH 的 `PtcRuntime`，共用逻辑以源码形式引用，不复制 SDK。组合包声明 `dsh.bundle`，只使用打包产物安装，链接的宿主 SDK 不随包分发。只有当跨 Agent 调度、池化或统一诊断不能由预设和 Swarm 承担时，才考虑独立 Manager。
 
 ### 2.1 装配顺序
+
+下图上半部分由 Swarm 负责，已通过隔离宿主中的真实只读任务验证。下半部分以真实 AOT 执行和分层授权验证。
 
 ```text
 Swarm role + host policy
@@ -49,22 +52,23 @@ Swarm role + host policy
   ├─ direct tools    → native tool registry
   └─ PTC preset      → isolated provider + PTC registry → SDK → run_code
                          ├─ Bun / JSC   (existing)
-                         ├─ PS session  (planned)
-                         └─ JC realm    (planned)
+                         ├─ PS session  (verified in probe)
+                         └─ JC realm    (verified in probe)
 
 Guest tools.* → current host bindings → authorization / approval → actual tool
 ```
 
 - `ctx.ptcRuntime` 在一个服务作用域内只有一个实现。不同后端使用隔离的 Cordis 上下文，提供者和消费者在同一个隔离域内；或由可用的 `PtcToolRegistry` 显式绑定固定实例。不要在同一作用域叠加多个根注册表。
 - 预设可能被多个 Agent 共享。可以共享提供者，不可共享不同所有者的变量、函数句柄、授权和快照。由宿主在装配时选定后端，SDK、执行说明、超时参数和实际执行必须来自同一实例。
-- 当前 Swarm 在需要工具时挂载 `swarm-native`，然后限制其工具集合。未来需在 Swarm 一侧显式接入新预设，并验证 **`run_code` 入口和内部 `tools.*` 白名单同时生效**。不能只把入口名加到允许列表就视为已授权。
+- Swarm 负责候选解析、模型提示与工具白名单。本包提供 `ptc-psychoscript` 和 `ptc-jillclimb`，原生 `ptc` 和 `swarm-native` 由各自宿主或插件提供。Agent 必须通过 `agentPresets.serviceFor` 读取组内实现；挂载仅更改注册作用域，普通服务查询仍指向宿主。
+- 本版 BSH 的 `tools.restrict` 不限制 Agent 本级工具。两个预设在宿主 `PtcToolRegistry` 的注册源上同时收紧枚举和按名查询，防止额外桌面入口或同名替换绕过白名单。仅为调用方显式注册的 `structured_output` 保留本级结果通道，详见[权限与释放实测](docs/BUNDLE.md)。
 - 显式选择的后端不可用时，在运行前拒绝并说明原因。用户可以另开原生会话；不迁移活动闭包，不自动重放。专用 CU 入口与通用入口只交换经批准的数据，不共享原生对象。
 
 ### 2.2 首个阻断性验证：外部插件能否在 AOT 中正确装配
 
-当前 BSH 的 `AOT_THIN_WORKSPACE_EXTERNALS` 没有列出 `@deepseek-ai/dsh-ptc-runtime` 或 `@deepseek-ai/dsh-tool-registry-ptc`。宿主内部的 CU 隔离实例是可借鉴的设计，但不能据此断言磁盘插件也能直接加载同一组运行时类。
+设计基线中 BSH 的 `AOT_THIN_WORKSPACE_EXTERNALS` 没有列出 `@deepseek-ai/dsh-ptc-runtime` 或 `@deepseek-ai/dsh-tool-registry-ptc`。宿主内部的 CU 隔离实例是可借鉴的设计，但不能据此断言磁盘插件也能直接加载同一组运行时类。
 
-M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式预设完成装配；需要运行时值时，`PtcImage`、可检查对象、错误类及服务实例的身份是否一致；编译后的 Bun 宿主能否启动选定子进程。不能仅凭源码模式通过就宣布 AOT 可用。若必须扩展宿主导出，记录最小变更和替代方案，另行评审，不在本仓库复制宿主或私自修改 BSH。
+**M1 结果：** 在同一份已构建 BSH 和链接的 SDK 上，磁盘插件通过 `ctx.isolate("ptcRuntime")` 与显式注入的消费者装配成功。实际 AOT 进程验证了原生服务、图片、投影、错误类型、SDK、权限拒绝和子进程；卸载两个扩展后仍能读取原生变量。无需修改宿主导出。这不是对多份物理 SDK、任意版本宿主或声明式角色预设的兼容承诺。
 
 ## 3. 两个后端共用的行为契约
 
@@ -97,7 +101,7 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 
 ### 4.1 Psychoscript：减少闲置状态的驻留成本
 
-首选 npm TypeScript 版，在独立 Bun Worker 内使用实验性 Session。顺序为：连续执行 → 验证对象别名和闭包 → `trim` / `unload` 冷绑定 → 按需恢复 → 评估空闲 Session 快照。旧闭包、共享引用和宿主函数不能因卸载而取得额外权限。
+使用 npm TypeScript 版，在独立 Bun 子进程内创建实验性 Session。显式启用 `trim` 后，在成功的执行之间卸载可转存的绑定，按需恢复。已验证别名和闭包；存储仍在同一进程内，不等于空闲 Session 快照。旧引用不能因卸载而取得额外权限。
 
 - 先只允许同一宿主生命周期、同一所有者内的透明缓存。将引擎构建版本、会话归属和策略关联到缓存；版本不符、授权不符或损坏时放弃恢复并报告状态丢失。不得复活已重置环境。
 - TS 版没有与 JC 对等的 Fuel 和独立活跃堆预算。解释器超时不替代进程外截止时间。每个 Agent 一个 Bun 进程再加解释器可能更耗内存，必须测全进程成本。
@@ -105,9 +109,11 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 
 ### 4.2 jillclimb：限制脚本计算并给调度器留出控制权
 
-宿主先处理可擦除的 TypeScript，计划由原生 Rust Worker 持有 Realm。先验证编译路径、异步宿主回调、Promise、错误和取消，再谈吞吐量。Rust 二进制只随选用 JC 的部署分发，不使 PS 或 BSH 的普通开发依赖 Rust 工具链。
+宿主用 `amaro` 的 strip-only 模式擦除类型，由原生 Rust Worker 持有 Realm。已验证编译、异步宿主回调、Promise、错误和取消。构建使用固定提交的 Bazel 官方导出和 Cargo 锁文件；只有使用 JC 才需要其可执行文件，PS 和 BSH 不依赖 Rust 工具链。
 
 - 宿主设置初始 Fuel、补给上限和活跃内存预算，脚本不直接决定配额。Fuel 按 Realm 累计；每轮记录起点、已发未用余额和新增额度。验证旧余额不会突破本轮上限，不能只在结束后测差值。
+- [v0.1.1 预算校准](docs/FUEL.md)：多行读工具结果在解析前就会消耗大量 Fuel。JC 插件预设提高到每次一亿，保留每次十万的初始额度和补给、原超时以及底层默认上限。按片累计，跨调用拆分而非超限后重放。
+- [v0.1.2 入站投影](docs/FUEL.md)：仅可信且刚解析的 JSON 在原型安全时直接序列化，保留接收时比较基准。原型钩子回退严格快照，深度 96 的容器仍在工具返回时拒绝。未采用延迟创建快照，避免首次展示转移成本；也不改变 `read` 结构、Fuel 上限或展示语义。
 - 余额不足时，在同一活动任务上补给并继续，不从头执行。硬上限耗尽时结束并指出预算；等待补给期间仍响应取消和截止时间。Fuel 是协作式计量，不等同于 CPU 毫秒或操作系统抢占。
 - 空闲 Realm 才进入快照验证。活动 Future 续跑与跨进程恢复是两种能力，不能互相替代。快照恢复不能重置历史消耗。
 - 引擎内存不是进程 RSS，Fuel 不覆盖 `tools.bash` 派生的编译进程或远程请求。Swarm 的重型工具限流、宿主审批和进程树清理仍需保留。
@@ -118,11 +124,11 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 
 ## 5. 开发计划与退出条件
 
-除 M0 外均未开始。先验证最可能推翻方案的假设，再投入两个引擎的完整适配。
+M0–M3 见[一致性报告](docs/CONFORMANCE.md)。M4-A～F 验证本地包、预设与装配，M5-A/B 记录独立执行与多所有者成本。Stage C 的 P7 完成定向复测，Stage D 完成真实仓库角色与协作对照，决定保留现有默认值。下表保留原阶段的退出条件。
 
 | 阶段 | 交付物 | 进入下一阶段前必须看到的证据 |
 | --- | --- | --- |
-| M0 · 当前 | 工作区、文档、目录占位 | 三个本地包能被 Bun 识别；没有引擎、可执行入口或宿主变更。 |
+| M0 · 初始骨架 | 工作区、文档、目录占位 | 三个本地包能被 Bun 识别；没有引擎、可执行入口或宿主变更。 |
 | M1 · 接入验证 | AOT 装配探针、假工具、原生基准 | 在隔离测试宿主里验证服务身份、SDK、权限、图片/错误传递和进程启动；分别跑通直调与原生 PTC 基线。若被宿主导出阻断，先暂停并确定最小依赖。 |
 | M2 · 两个独立原型 | 先验证 JC 的 Rust 构建与 Fuel，再验证 PS 会话和冷变量 | 用相同输入完成一次读、一次并发聚合、一次跨轮引用和一次取消。JC 补给不重复回调，PS 卸载后读取保持引用关系。任一后端失败可单独停下。 |
 | M3 · 可选提供者 | 各自的工具桥接、生命周期、诊断和一致性报告 | 第 3 节强制行为逐项通过，差异有说明。模拟 Worker 退出、协议错误和超限时不串会话、不误报成功。 |
@@ -130,7 +136,7 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 | M5 · 验证与取舍 | 可复现基准与角色决策记录 | 以相同任务比较完成质量、成本和故障影响。仅给有证据受益的角色推荐新后端；没有收益则保留原路径。 |
 | 后续 · 另行评审 | 小型进程池、Manager 或持久任务协议 | 分别明确收益、隔离失效影响和恢复契约。计量或休眠有效不代表需要全部引入。 |
 
-**估算用于排序，不是上线承诺。** 按一名熟悉 BSH、TS、Rust 的开发者配合编程助手、先支持 macOS arm64 估算。每列是该后端从零开始的累计人力，不逐行相加。
+**以下为 M0 时的估算，用于排序，不是上线承诺。** 按一名熟悉 BSH、TS、Rust 的开发者配合编程助手、先支持 macOS arm64 估算。每列是该后端从零开始的累计人力，不逐行相加。
 
 | 独立后端范围 | PS | JC |
 | --- | --- | --- |
@@ -139,13 +145,13 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 | 隔离、测试与单平台打包 | 2–3 人周 | 4–6 人周 |
 | 加入主要特色并验证 | 3–5 人周 | 6–9 人周 |
 
-共享测试与角色装配另预留 1–2 人周；M1 后根据 AOT 可加载性、Rust 构建与桥接结果重估。以上不含修改宿主契约、跨重启工作流和多平台分发。
+原估算为共享测试与角色装配另预留 1–2 人周，不含修改宿主契约、跨重启工作流和多平台分发。此表不是实际工时记录。
 
 ## 6. 什么结果值得改变默认值
 
 ### 6.1 共用测试
 
-先在 `tests/conformance/` 定义带计数器的假工具和同一组观测结果。区分三类：强制通过、允许且已说明的语言差异、引擎专属。直调路径没有 REPL，不能把不适用项目记为通过。
+已在 `tests/conformance/` 定义了带计数器的假工具和同一组观测结果。区分三类：强制通过、允许且已说明的语言差异、引擎专属。直调路径没有 REPL，不能把不适用项目记为通过。
 
 | 场景 | 必须观测到的结果 |
 | --- | --- |
@@ -164,6 +170,38 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 4. **记录成本和失败。** 报告样本数、整批耗时、延迟中位数和 P95、成功率、重试次数、进程数、进程树峰值与空闲内存、快照大小和恢复耗时。说明共享内存统计口径；同时观测宿主和 Worker，不能只报 VM 堆。
 5. **按角色决策。** 权限越界、重复写入、跨会话泄漏均直接否决。先约定各角色可接受的延迟与资源目标，再看完成质量相当时是否有可重复的改善。若每个 PS 仍需一个 Bun 进程且未省内存，或 JC 的 IPC 抵消了调度收益，保留直调或原生 PTC。
 
+### 6.3 冻结基线与角色试验
+
+**2026-12-25 决策：接受 [Stage C · P7](docs/BENCHMARKS.md#p7) 的功能验收，暂时冻结 v0.1.2。** T2 两次代码审阅、T3 两次日志聚合和 T5 四个并发任务均无工具错误、数据完整且答案正确。T3 的耗尽与漏页在本轮未复现；T5 释放后无残留 Worker。单个并发批次的慢尾和事件归因仍待复核。这足以开始角色试验，不足以更改默认配置。
+
+冻结对象是本机已验收的发行包，而非某个源码提交或同版本的任意重建包。仅限 macOS arm64、BSH Web `0.4.0-alpha.1`。Stage D 仅在隔离配置中测试下列归档。复核时校验版本、原生程序与配置，不覆盖原归档或用同名重建包替代。日常部署另见 §6.4。
+
+| 核对项 | 固定值 |
+| --- | --- |
+| 归档 | `dist/dsh-ptc-runtimes-0.1.2-darwin-arm64.tgz`，7,375,968 字节 |
+| 归档 SHA-256 | `64d46ddcd19395325317bfc52b7a1064dd0cc3ba17c1be5a655771a09eab0620` |
+| 包内 `bin/ptc-jillclimb` SHA-256 | `d8416c1ebc298f2509caea78f83bbbac334e14676675eccb4b6a130130cb8399` |
+| JC 预设与执行指引 | `ptc-jillclimb`，保留分片和按实际末行续读提示，`trim: false` |
+| 每次调用的计算预算 | `fuel: 100000`、`refill: 100000`、`maxFuel: 100000000` |
+| 其他限制 | 默认 / 最大超时 30 / 120 秒，引擎活跃内存 64 MiB，输出 256 KiB，消息帧 8 MiB，见[配置](docs/BUNDLE.md#配置) |
+
+冻结期间不再调整执行器、提示、预算或权限。若出现可复现的正确性、隔离或资源回收故障，保留证据并单独评审是否解冻；不原地替换同名包。显式指定的运行时不可用即报告失败，不切换引擎重放。
+
+### 6.4 联合验收与角色选择
+
+**2026-12-26 决策：完成 [Stage D 角色实验](docs/BENCHMARKS.md#stage-d)，v0.1.2 继续冻结。** 没有发现需要修改本包的正确性、隔离或回收缺陷。Swarm 的执行路径按任务解析，不增设按角色自动切换的规则。未显式选择时，无工具用 `none`，有工具用 `direct`。
+
+| 场景 | 选择原则 | 证据与取舍 |
+| --- | --- | --- |
+| 协调、定位、少量定向检查 | 保留 Lead 自身预设，Worker 走原路径 | 五条链中三个 Worker 全直调最快。Lead 不属于 Worker 运行时开关，切换 Explorer 没有显示稳定的整链收益。 |
+| 多文件或四路分片审阅 | 需要批量处理时显式选 `jillclimb` | 两对单路、两对四路都降低了普通输入和总 Token；子进程占用低于 Bun 和 PS，但仍高于直调，四路耗时并非每次都更短。 |
+| 独立验证、日志聚合 | 常规核对用 `direct`，跨文件复算可显式选 JC | 仅 Verifier 用 JC 的链总 Token 最少，但比直调慢。P7 的大分片聚合另有直接证据；不由单次链路确定默认值。 |
+| 特定模块或长会话 | 保留 `bun`、`psychoscript` 选项 | 是否可导入模块由实际预设与策略决定。PS 短任务的内存代价较高；本轮没有测出长会话的净收益。 |
+
+**证据边界。** 48 个会话中，5 个是 Lead，43 个是 Worker，其中 24 个使用 PTC（16 个 JC）。完成评分不等于全程无错。首轮 Lead 工具污染已排除；重跑中有 3 次 Lead 内部工具错误，Bun 对照有 4 条运行时身份不匹配。详见[独立核查](docs/BENCHMARKS.md#独立核查与限制)。后续优先完善 Swarm 实验记录，不调整 PTC 预算、工具权限或降级行为。
+
+**日常环境。** 实验使用临时配置，之后由 Swarm 侧另行部署。2026-12-26 只读复核本机 BSH Web：插件管理器显示 `dsh-swarm-plugin@0.1.0` 与 `dsh-ptc-runtimes@0.1.2` 均已安装并启用，已安装 JC 原生程序与 §6.3 摘要一致。`swarm.health()` 报告 `none`（无预设）、`direct` → `swarm-native`、`bun` → `swarm-ptc-bun`、`psychoscript` → `ptc-psychoscript`、`jillclimb` → `ptc-jillclimb` 均可用。这是部署状态核验，不是在日常环境重跑模型。
+
 ## 7. 参考基线与待决事项
 
 以下是设计时的源码定位，不要求将同级仓库放到特定机器路径。升级宿主或引擎后，应重新核对这些边界。
@@ -172,10 +210,10 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 | --- | --- |
 | BSH `0.4.0-alpha.1`，`b6cf05bf2a` | `packages/ptc-runtime/ptc-runtime/src/{index,types}.ts`：服务、状态、错误和回收；`packages/ptc-runtime/ptc-runtime-node/tests/{scoped-repl-mode,persistent}.spec.ts`：跨轮行为 |
 | 同一 BSH 版本 | `packages/core/tool-registry-ptc/src/{index,ptc}.ts`：SDK、绑定和消费者；`packages/computer-use/cua/src/tool-registration.ts`：隔离注册；`scripts/build-aot-web-host.ts`：AOT 共享导出 |
-| dsh-swarm `9270fed07d` | `packages/plugin/cordis.patch.yml` 与 `packages/plugin/src/runner.ts`：`swarm-native`、工具白名单和无工具路径 |
+| dsh-swarm `f7cd61e`、`d51fafa` | 后续适配和指引提交。`packages/plugin/src/{runtimes,runner}.ts`：默认解析、隔离实例与释放；`packages/protocol/src/guidance.ts`、`skills/dsh-swarm/SKILL.md`：选型指引。实验快照另见 [Stage D](docs/BENCHMARKS.md#stage-d)。 |
 | [Psychoscript 0.21.0](https://www.npmjs.com/package/psychoscript/v/0.21.0) | [实验性 Session](https://github.com/anomalyco/psychoscript#experimental-persistent-sessions)、[宿主函数](https://github.com/anomalyco/psychoscript#host-functions)、[限制](https://github.com/anomalyco/psychoscript#limits) |
-| [jillclimb](https://github.com/openai/jillclimb) | [预算模型](https://github.com/openai/jillclimb/blob/main/lib/runtime/credit/lib.rs)、[补给机制](https://github.com/openai/jillclimb/blob/main/lib/runtime/fuel_pump/lib.rs)、[任务与快照测试](https://github.com/openai/jillclimb/blob/main/tests/suites/threads/test.rs) |
+| [jillclimb `e5474ac912`](https://github.com/openai/jillclimb/tree/e5474ac9121e949be6c1de8c71cf2e58aa5415dc) | [预算模型](https://github.com/openai/jillclimb/blob/e5474ac9121e949be6c1de8c71cf2e58aa5415dc/lib/runtime/credit/lib.rs)、[补给机制](https://github.com/openai/jillclimb/blob/e5474ac9121e949be6c1de8c71cf2e58aa5415dc/lib/runtime/fuel_pump/lib.rs)、[任务与快照测试](https://github.com/openai/jillclimb/blob/e5474ac9121e949be6c1de8c71cf2e58aa5415dc/tests/suites/threads/test.rs) |
 
-本仓库采用 [MIT 许可证](LICENSE)。未来引入的引擎及其他第三方组件遵循各自的许可证。
+本仓库采用 [MIT 许可证](LICENSE)。引擎及其他第三方组件遵循各自的许可证。
 
-**下次决策：** M1 确认外部装配与隔离方案；M2 前固定引擎版本和 JC 构建来源；M4 前确定可选二进制分发、签名和第三方声明。完成这些检查前不发布插件或二进制，不安装到日常配置。
+**维护边界：** 保留现有归档和配置。默认值调整、宿主升级适配、外部分发与公证均需独立评审，不由本次本机验收授权。
