@@ -3,6 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Reserved for the Psychoscript PTC provider and session lifecycle.",
+  "description": "Psychoscript PTC provider and session lifecycle for BSH.",
+  "exports": "./src/index.ts",
+  "dependencies": { "psychoscript": "0.21.0" },
   "type": "module"
 }

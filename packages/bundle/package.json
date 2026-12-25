@@ -1,8 +1,40 @@
 {
   "name": "dsh-ptc-runtimes",
-  "version": "0.0.0",
+  "version": "0.1.2",
   "private": true,
   "license": "MIT",
-  "description": "Reserved for opt-in BSH runtime composition. Not installable yet.",
-  "type": "module"
+  "description": "Optional Psychoscript and jillclimb execution presets for BSH.",
+  "type": "module",
+  "engines": {
+    "dsh": "0.4.0-alpha.1"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./registry": "./registry.js",
+    "./registry/icon": "./icon.svg",
+    "./registry/locale/*.json": "./locale/registry/*.json",
+    "./psychoscript": "./psychoscript.js",
+    "./psychoscript/icon": "./icon.svg",
+    "./psychoscript/locale/*.json": "./locale/psychoscript/*.json",
+    "./jillclimb": "./jillclimb.js",
+    "./jillclimb/icon": "./icon.svg",
+    "./jillclimb/locale/*.json": "./locale/jillclimb/*.json"
+  },
+  "files": [
+    "*.js",
+    "cordis.patch.yml",
+    "bin",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "notices"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
 }

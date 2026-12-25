@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Psychoscript PTC",
+    "description": "Choose ptc-psychoscript for a new session to call authorized tools through run_code. macOS arm64 only. No Node APIs or OS sandbox. Disabling removes the preset choice."
+  }
+}

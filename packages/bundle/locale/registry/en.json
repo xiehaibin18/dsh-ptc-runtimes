@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worker PTC registry",
+    "description": "Limits program bindings to authorized preset tools and an explicitly registered structured result sink."
+  }
+}

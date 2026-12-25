@@ -3,9 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Design workspace for optional BSH programmatic tool calling runtimes.",
+  "description": "Optional BSH programmatic tool calling runtimes.",
   "type": "module",
+  "scripts": {
+    "sdk": "bun scripts/link-sdk.ts",
+    "build:jc": "bun scripts/build-jc.ts",
+    "build:release": "bun scripts/build-jc.ts --release",
+    "pack:bundle": "bun scripts/pack.ts",
+    "smoke:bundle": "bun scripts/bundle-smoke.ts",
+    "bench": "bun scripts/bundle-smoke.ts --bench",
+    "bench:fuel": "bun benchmarks/fuel.ts",
+    "check": "tsc --noEmit",
+    "smoke": "bun scripts/aot-smoke.ts",
+    "test": "bun test --max-concurrency 1 --timeout 20000 ./tests/conformance ./packages/psychoscript/tests ./packages/jillclimb/tests"
+  },
   "workspaces": [
     "packages/*"
-  ]
+  ],
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "typescript": "^5.9.3"
+  }
 }

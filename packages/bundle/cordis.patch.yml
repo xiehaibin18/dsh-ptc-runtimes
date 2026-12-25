@@ -1,2 +1,79 @@
-# Reserved for opt-in provider composition. No entries or bundle registration yet.
-[]
+- insert:
+    - id: preset-ptc-psychoscript
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: ptc-psychoscript
+        name: PTC · Psychoscript
+        description: Persistent interpreted TypeScript in a Bun worker.
+        order: 110
+        plugins:
+          - id: ptc-engine
+            name: cordis:group
+            group: true
+            isolate:
+              ptcRuntime: true
+            config:
+              - id: runtime-psychoscript
+                name: dsh-ptc-runtimes/psychoscript
+                config:
+                  timeoutMs: 30000
+                  maxTimeoutMs: 120000
+                  maxOutputBytes: 262144
+                  maxMessageBytes: 8388608
+                  trim: false
+              - id: registry-ptc
+                name: dsh-ptc-runtimes/registry
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+    - id: preset-ptc-jillclimb
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: ptc-jillclimb
+        name: PTC · jillclimb
+        description: Metered JavaScript in a Rust worker.
+        order: 111
+        plugins:
+          - id: ptc-engine
+            name: cordis:group
+            group: true
+            isolate:
+              ptcRuntime: true
+            config:
+              - id: runtime-jillclimb
+                name: dsh-ptc-runtimes/jillclimb
+                config:
+                  timeoutMs: 30000
+                  maxTimeoutMs: 120000
+                  maxOutputBytes: 262144
+                  maxMessageBytes: 8388608
+                  trim: false
+                  fuel: 100000
+                  refill: 100000
+                  maxFuel: 100000000
+                  memoryBytes: 67108864
+              - id: registry-ptc
+                name: dsh-ptc-runtimes/registry
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000

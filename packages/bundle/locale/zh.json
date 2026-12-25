@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "可选 PTC 运行时",
+    "description": "新建会话时选择 ptc-psychoscript 或 ptc-jillclimb，通过 run_code 调用已授权工具。仅支持 macOS arm64，解释器不提供 Node API 或操作系统沙箱。禁用后不能新选这些预设。"
+  }
+}
