@@ -1,0 +1,10 @@
+{
+  "name": "dsh-ptc-runtimes-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design workspace for optional BSH programmatic tool calling runtimes.",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "dsh-ptc-runtimes-workspace",
+    },
+    "packages/bundle": {
+      "name": "dsh-ptc-runtimes",
+      "version": "0.0.0",
+    },
+    "packages/jillclimb": {
+      "name": "dsh-ptc-runtime-jillclimb",
+      "version": "0.0.0",
+    },
+    "packages/psychoscript": {
+      "name": "dsh-ptc-runtime-psychoscript",
+      "version": "0.0.0",
+    },
+  },
+  "packages": {
+    "dsh-ptc-runtime-jillclimb": ["dsh-ptc-runtime-jillclimb@workspace:packages/jillclimb"],
+
+    "dsh-ptc-runtime-psychoscript": ["dsh-ptc-runtime-psychoscript@workspace:packages/psychoscript"],
+
+    "dsh-ptc-runtimes": ["dsh-ptc-runtimes@workspace:packages/bundle"],
+  }
+}

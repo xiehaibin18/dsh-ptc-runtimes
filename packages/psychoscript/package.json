@@ -1,0 +1,7 @@
+{
+  "name": "dsh-ptc-runtime-psychoscript",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reserved for the Psychoscript PTC provider and session lifecycle.",
+  "type": "module"
+}

@@ -1,0 +1,7 @@
+{
+  "name": "dsh-ptc-runtimes",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reserved for opt-in BSH runtime composition. Not installable yet.",
+  "type": "module"
+}

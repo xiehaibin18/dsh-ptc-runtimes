@@ -1,0 +1,17 @@
+# Local dependencies and build products
+node_modules/
+dist/
+packages/*/lib/
+target/
+coverage/
+*.tsbuildinfo
+*.tgz
+
+# Local runs; do not commit guest state or credentials
+.env*
+!.env.example
+.local/
+benchmarks/results/
+*.log
+*.sock
+.DS_Store
