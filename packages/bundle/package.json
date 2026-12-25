@@ -2,6 +2,7 @@
   "name": "dsh-ptc-runtimes",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Reserved for opt-in BSH runtime composition. Not installable yet.",
   "type": "module"
 }

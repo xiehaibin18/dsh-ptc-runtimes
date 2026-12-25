@@ -20,4 +20,8 @@
 bun pm ls
 ```
 
-[一致性测试](tests/conformance/)与[基准测试](benchmarks/)目前只有目录。无需编译或安装运行时。[许可证](LICENSE)待定。
+[一致性测试](tests/conformance/)与[基准测试](benchmarks/)目前只有目录。无需编译或安装运行时。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 xiehaibin18。

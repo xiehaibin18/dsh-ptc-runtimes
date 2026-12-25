@@ -20,4 +20,8 @@ With Bun 1.5, list the local workspaces from the repository root:
 bun pm ls
 ```
 
-[Conformance tests](tests/conformance/) and [benchmarks](benchmarks/) are reserved directories, not test suites yet. There is no build or install step for a runtime. [Licensing](LICENSE) is undecided.
+[Conformance tests](tests/conformance/) and [benchmarks](benchmarks/) are reserved directories, not test suites yet. There is no build or install step for a runtime.
+
+## License
+
+[MIT](LICENSE) © 2026 xiehaibin18.

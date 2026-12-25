@@ -2,6 +2,7 @@
   "name": "dsh-ptc-runtimes-workspace",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Design workspace for optional BSH programmatic tool calling runtimes.",
   "type": "module",
   "workspaces": [

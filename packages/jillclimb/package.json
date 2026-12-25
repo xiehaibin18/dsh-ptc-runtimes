@@ -2,6 +2,7 @@
   "name": "dsh-ptc-runtime-jillclimb",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Reserved for the jillclimb PTC provider and native Rust worker.",
   "type": "module"
 }

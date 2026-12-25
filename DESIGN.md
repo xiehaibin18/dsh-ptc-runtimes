@@ -176,4 +176,6 @@ M1 先在隔离的测试环境里核实：能否借助宿主服务和声明式�
 | [Psychoscript 0.21.0](https://www.npmjs.com/package/psychoscript/v/0.21.0) | [实验性 Session](https://github.com/anomalyco/psychoscript#experimental-persistent-sessions)、[宿主函数](https://github.com/anomalyco/psychoscript#host-functions)、[限制](https://github.com/anomalyco/psychoscript#limits) |
 | [jillclimb](https://github.com/openai/jillclimb) | [预算模型](https://github.com/openai/jillclimb/blob/main/lib/runtime/credit/lib.rs)、[补给机制](https://github.com/openai/jillclimb/blob/main/lib/runtime/fuel_pump/lib.rs)、[任务与快照测试](https://github.com/openai/jillclimb/blob/main/tests/suites/threads/test.rs) |
 
-**下次决策：** M1 确认外部装配与隔离方案；M2 前固定引擎版本和 JC 构建来源；M4 前确定可选二进制分发、签名、项目许可证和第三方声明。未完成这些检查前不发布、不安装到日常配置。
+本仓库采用 [MIT 许可证](LICENSE)。未来引入的引擎及其他第三方组件遵循各自的许可证。
+
+**下次决策：** M1 确认外部装配与隔离方案；M2 前固定引擎版本和 JC 构建来源；M4 前确定可选二进制分发、签名和第三方声明。完成这些检查前不发布插件或二进制，不安装到日常配置。
